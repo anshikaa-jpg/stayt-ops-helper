@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STAYT Ops Helper</title>
+  <style>
+    :root {
+      --orange: #F28C28;
+      --orange-dark: #d97719;
+      --orange-soft: #fff4e8;
+      --bg: #f8f8f7;
+      --surface: #ffffff;
+      --border: #e7e5e4;
+      --text: #1c1917;
+      --muted: #78716c;
+      --green: #15803d;
+      --green-bg: #f0fdf4;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 48px;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--orange);
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      letter-spacing: -0.5px;
+    }
+    .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+    .brand span { font-size: 12px; color: var(--muted); display: block; margin-top: -2px; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sync-pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--orange-soft);
+      color: var(--orange-dark);
+      font-weight: 600;
+      border: 1px solid #fbd8b4;
+    }
+    .sync-pill.ok { background: var(--green-bg); color: var(--green); border-color: #bbf7d0; }
+    .sync-pill.err { background: var(--red-bg); color: var(--red); border-color: #fecaca; }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover { background: #f5f5f4; }
+    .btn-primary {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--orange-dark); border-color: var(--orange-dark); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: #f5f5f4; color: var(--text); }
+    .btn-mic.listening {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+
+    /* Container & Tabs */
+    main { max-width: 1080px; margin: 0 auto; padding: 20px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--orange-soft);
+      color: var(--orange-dark);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Forms */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px rgba(242, 140, 40, 0.14);
+    }
+    textarea { resize: vertical; min-height: 70px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    /* Voice Brief */
+    .voice-box {
+      border: 1px solid #fbd8b4;
+      background: linear-gradient(180deg, #fffaf4 0%, #ffffff 100%);
+    }
+    .voice-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Task Cards */
+    .task-list { display: grid; gap: 12px; }
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      transition: border-color 0.15s ease;
+    }
+    .task-card:hover { border-color: #d6d3d1; }
+    .task-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .task-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .customer-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--orange-dark);
+      background: var(--orange-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .kind-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: #f5f5f4;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .task-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .task-vendor {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .pending-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--orange-soft);
+      border-left: 3px solid var(--orange);
+    }
+    .pending-box .pending-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--orange-dark);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .pending-box p { font-size: 13.5px; color: var(--text); }
+
+    .task-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .stage-select { width: auto; font-size: 12px; font-weight: 600; padding: 6px 10px; }
+
+    .history-drawer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .history-item { margin-bottom: 4px; }
+
+    /* Slack Output */
+    .slack-output {
+      width: 100%;
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      background: #fafaf9;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+    }
+
+    /* Vendor Memory */
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
+    .chip {
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+    .badge-great {
+      font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px;
+      background: var(--green-bg); color: var(--green);
+    }
+    .badge-ok {
+      font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px;
+      background: var(--amber-bg); color: var(--amber);
+    }
+    .badge-avoid {
+      font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px;
+      background: var(--red-bg); color: var(--red);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1c1917;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 0.2s ease;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="logo-mark">S</div>
+      <div>
+        <h1>STAYT Ops Helper</h1>
+        <span>Errands, repairs & vendor memory</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="syncStatus" class="sync-pill">Connecting Sheet…</span>
+      <button class="btn-sm" onclick="syncFromSheet()">↻ Sync</button>
+      <button class="btn-sm" onclick="exportJSON()">Export JSON</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tasks', this)">Daily Tasks & Slack</button>
+    <button class="tab-btn" onclick="switchTab('vendors', this)">Vendor Memory</button>
+    <button class="tab-btn" onclick="switchTab('feedback', this)">Log Feedback</button>
+  </div>
+
+  <!-- TAB 1: TASKS & SLACK -->
+  <section id="tab-tasks" class="tab-panel active">
+    <div class="card voice-box">
+      <div class="card-title">
+        <span>Quick Add / Voice Brief</span>
+        <span style="font-size:12px;font-weight:500;color:var(--muted);">Speak or type an update, then click Autofill</span>
+      </div>
+      <textarea id="voiceInput" placeholder="e.g. Shan curtain vendor Ramesh rescheduled to Friday 4pm, waiting for his confirmation on the new date"></textarea>
+      <div class="voice-row">
+        <button id="micBtn" class="btn-mic" onclick="toggleMic()">🎤 Speak Update</button>
+        <button class="btn-primary" onclick="parseVoiceBrief()">✨ Autofill & Parse</button>
+        <button class="btn-ghost" onclick="clearTaskForm()">Clear</button>
+      </div>
+
+      <div class="grid-3" style="margin-top:14px;">
+        <div>
+          <label>Customer</label>
+          <input id="tCustomer" placeholder="e.g. Shan" />
+        </div>
+        <div>
+          <label>Kind of Work</label>
+          <select id="tKind">
+            <option>Errand</option>
+            <option>Repair</option>
+            <option>Curtains</option>
+            <option>Watch Repair</option>
+            <option>Small Appliance</option>
+            <option>Phone Repair</option>
+            <option>Carpentry</option>
+            <option>Electrical</option>
+            <option>Plumbing</option>
+            <option>Sofa / Furniture</option>
+            <option>Sourcing / Order</option>
+            <option>Appointment</option>
+            <option>Documentation</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label>Stage</label>
+          <select id="tStage">
+            <option>New Request</option>
+            <option>Scheduled Today</option>
+            <option>In Progress</option>
+            <option>Awaiting Vendor</option>
+            <option>On Hold</option>
+            <option>Rescheduled</option>
+            <option>Payment Pending</option>
+            <option>Completed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top:10px;">
+        <div>
+          <label>Task Name</label>
+          <input id="tName" placeholder="e.g. Curtain rod & channel fix" />
+        </div>
+        <div>
+          <label>Vendor / Details</label>
+          <input id="tVendor" placeholder="e.g. Ramesh (HSR)" />
+        </div>
+        <div>
+          <label>What's Pending</label>
+          <input id="tPending" placeholder="e.g. Awaiting vendor confirmation" />
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+        <button class="btn-primary" onclick="saveTask()">+ Save Task</button>
+      </div>
+    </div>
+
+    <!-- Slack Generator -->
+    <div class="card">
+      <div class="card-title">
+        <span>Slack Summary Generator</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sm" onclick="generateSlack('morning')">Generate Morning</button>
+          <button class="btn-sm" onclick="generateSlack('closing')">Generate Closing</button>
+          <button class="btn-primary btn-sm" onclick="copySlack()">Copy Message</button>
+        </div>
+      </div>
+      <textarea id="slackOutput" class="slack-output" placeholder="Click 'Generate Morning' or 'Generate Closing' to format today's tasks for Slack (no @mentions)."></textarea>
+    </div>
+
+    <!-- Filter & Task List -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+      <strong style="font-size:15px;">Active Tasks (<span id="taskCount">0</span>)</strong>
+      <input id="taskSearch" placeholder="Search customer, task, kind, vendor…" style="max-width:280px;padding:7px 11px;font-size:13px;" oninput="renderTasks()" />
+    </div>
+    <div id="taskList" class="task-list"></div>
+  </section>
+
+  <!-- TAB 2: VENDOR MEMORY -->
+  <section id="tab-vendors" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Search Past Vendor & Service Feedback</div>
+      <input id="vendorSearch" placeholder="Search e.g. curtains, watch, sofa, Ramesh, HSR, Harlur…" oninput="renderFeedback()" />
+      <div class="chips" id="vendorChips"></div>
+    </div>
+    <div id="feedbackList" class="task-list"></div>
+  </section>
+
+  <!-- TAB 3: LOG FEEDBACK -->
+  <section id="tab-feedback" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Log Vendor / Service Feedback</div>
+      <div class="grid-2">
+        <div>
+          <label>Kind of Work</label>
+          <select id="fKind">
+            <option>Curtains</option>
+            <option>Watch Repair</option>
+            <option>Small Appliance</option>
+            <option>Phone Repair</option>
+            <option>Carpentry</option>
+            <option>Electrical</option>
+            <option>Plumbing</option>
+            <option>Sofa / Furniture</option>
+            <option>Sourcing / Order</option>
+            <option>Errand</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label>Vendor Name & Details</label>
+          <input id="fVendor" placeholder="e.g. Ramesh – HSR Layout" />
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:12px;">
+        <div>
+          <label>Customer Name</label>
+          <input id="fCustomer" placeholder="e.g. Shan" />
+        </div>
+        <div>
+          <label>Task Done</label>
+          <input id="fTask" placeholder="e.g. Curtain rod fix" />
+        </div>
+        <div>
+          <label>Rating</label>
+          <select id="fRating">
+            <option value="Great">Great (Use Again)</option>
+            <option value="OK">OK (Acceptable)</option>
+            <option value="Avoid">Avoid (Issue / Delayed)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <label>Feedback Note</label>
+        <textarea id="fNote" placeholder="e.g. Rescheduled twice, took 2 extra days. Avoid for urgent jobs."></textarea>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+        <button class="btn-primary" onclick="saveFeedback()">Save to Vendor Memory</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast">Saved!</div>
+
+<script>
+  // Your deployed Google Apps Script Web App URL
+  const API_URL = 'https://script.google.com/a/macros/staytclub.com/s/AKfycbyIwbSBrlH5MZMThyq9UC5iWn-aOTZle55uub3y0pfZhEH21d0VxBaWUJ5X7Z7Y860lkw/exec';
+
+  const STAGES = [
+    'New Request', 'Scheduled Today', 'In Progress', 'Awaiting Vendor',
+    'On Hold', 'Rescheduled', 'Payment Pending', 'Completed'
+  ];
+
+  const KIND_CHIPS = [
+    'All', 'Curtains', 'Watch Repair', 'Small Appliance', 'Phone Repair',
+    'Carpentry', 'Electrical', 'Plumbing', 'Sofa / Furniture', 'Errand'
+  ];
+
+  let activeChip = 'All';
+  let tasks = JSON.parse(localStorage.getItem('stayt_tasks') || 'null') || [
+    {
+      id: 't1',
+      customer: 'Shan',
+      kind: 'Curtains',
+      name: 'Household curtains issue',
+      vendor: 'Curtain vendor',
+      stage: 'Rescheduled',
+      pending: 'Awaiting vendor response on the new date',
+      history: 'Vendor visit rescheduled'
+    },
+    {
+      id: 't2',
+      customer: 'Anurag',
+      kind: 'Documentation',
+      name: 'Hypothecation removal',
+      vendor: '—',
+      stage: 'On Hold',
+      pending: 'Documents not yet received from customer',
+      history: 'Placed on hold pending docs'
+    },
+    {
+      id: 't3',
+      customer: 'Irisha',
+      kind: 'Phone Repair',
+      name: 'Phone repair & return',
+      vendor: 'Phone repair shop / Porter',
+      stage: 'Scheduled Today',
+      pending: 'Delivery back to customer by 9:00 PM via Porter',
+      history: 'Vendor took an extra day; fixed'
+    },
+    {
+      id: 't4',
+      customer: 'Saurav',
+      kind: 'Carpentry',
+      name: 'Carpenter task',
+      vendor: 'Carpenter',
+      stage: 'In Progress',
+      pending: 'Work to continue tomorrow; customer updated',
+      history: 'Confirmed and started'
+    },
+    {
+      id: 't5',
+      customer: 'Neha & Debojit',
+      kind: 'Sofa / Furniture',
+      name: 'Sofa vendor visit & repair',
+      vendor: 'Sofa technician',
+      stage: 'In Progress',
+      pending: 'Task started; expected completion by 29th Dec',
+      history: 'Vendor visited at 2:00 PM'
+    },
+    {
+      id: 't6',
+      customer: 'Manyata',
+      kind: 'Sourcing / Order',
+      name: 'DTDC pest control gel & berries order',
+      vendor: 'DTDC / Local vendor',
+      stage: 'Completed',
+      pending: 'All items delivered & confirmation shared',
+      history: 'Completed and closed'
+    }
+  ];
+
+  let feedback = JSON.parse(localStorage.getItem('stayt_feedback') || 'null') || [
+    {
+      id: 'f1',
+      kind: 'Carpentry',
+      vendor: 'Sudharshan (Harlur)',
+      customer: 'Green Nest O2',
+      task: 'General multi-tech & small fixes',
+      rating: 'Great',
+      note: 'Reliable for quick apartment fixes in Harlur.',
+      date: '2026-12-28'
+    }
+  ];
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function setSyncPill(text, cls) {
+    const el = document.getElementById('syncStatus');
+    el.textContent = text;
+    el.className = 'sync-pill ' + (cls || '');
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // Google Sheets Sync
+  async function syncFromSheet() {
+    setSyncPill('Syncing…');
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      if (data && data.ok) {
+        if (Array.isArray(data.tasks) && data.tasks.length) {
+          tasks = data.tasks;
+          localStorage.setItem('stayt_tasks', JSON.stringify(tasks));
+        }
+        if (Array.isArray(data.feedback) && data.feedback.length) {
+          feedback = data.feedback;
+          localStorage.setItem('stayt_feedback', JSON.stringify(feedback));
+        }
+        renderTasks();
+        renderFeedback();
+        setSyncPill('Synced to Sheet', 'ok');
+      } else {
+        setSyncPill('Local Mode', '');
+      }
+    } catch (e) {
+      setSyncPill('Local Mode (Check Sheet Access)', 'err');
+    }
+  }
+
+  async function postToSheet(payload) {
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      setSyncPill('Saved to Sheet', 'ok');
+    } catch (e) {
+      setSyncPill('Saved Locally', 'err');
+    }
+  }
+
+  // Voice Dictation (Web Speech API)
+  let recognition = null;
+  function toggleMic() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Voice dictation works best in Chrome or Edge on desktop/Android.');
+      return;
+    }
+    const btn = document.getElementById('micBtn');
+    if (recognition) {
+      recognition.stop();
+      recognition = null;
+      btn.classList.remove('listening');
+      btn.textContent = '🎤 Speak Update';
+      return;
+    }
+    recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.onstart = () => {
+      btn.classList.add('listening');
+      btn.textContent = '⏹ Listening…';
+    };
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      const box = document.getElementById('voiceInput');
+      box.value = (box.value ? box.value + ' ' : '') + transcript;
+    };
+    recognition.onend = () => {
+      btn.classList.remove('listening');
+      btn.textContent = '🎤 Speak Update';
+      recognition = null;
+    };
+    recognition.start();
+  }
+
+  // Smart Autofill & Parse
+  function parseVoiceBrief() {
+    const raw = document.getElementById('voiceInput').value.trim();
+    if (!raw) return toast('Speak or paste an update first');
+    const lower = raw.toLowerCase();
+
+    // Detect customer (first capitalized word or match known)
+    const firstWord = raw.split(/\s+/)[0].replace(/[^a-zA-Z&]/g, '');
+    if (firstWord) document.getElementById('tCustomer').value = firstWord;
+
+    // Detect kind of work
+    const kindMap = [
+      ['curtain', 'Curtains'], ['watch', 'Watch Repair'], ['phone', 'Phone Repair'],
+      ['carpent', 'Carpentry'], ['electr', 'Electrical'], ['plumb', 'Plumbing'],
+      ['sofa', 'Sofa / Furniture'], ['appliance', 'Small Appliance'],
+      ['mixie', 'Small Appliance'], ['iron', 'Small Appliance'],
+      ['doctor', 'Appointment'], ['order', 'Sourcing / Order'], ['medicine', 'Errand']
+    ];
+    for (const [k, label] of kindMap) {
+      if (lower.includes(k)) { document.getElementById('tKind').value = label; break; }
+    }
+
+    // Detect stage
+    if (lower.includes('reschedul')) document.getElementById('tStage').value = 'Rescheduled';
+    else if (lower.includes('hold') || lower.includes('doc')) document.getElementById('tStage').value = 'On Hold';
+    else if (lower.includes('complete') || lower.includes('done') || lower.includes('delivered')) document.getElementById('tStage').value = 'Completed';
+    else if (lower.includes('payment')) document.getElementById('tStage').value = 'Payment Pending';
+    else if (lower.includes('today') || lower.includes('pm') || lower.includes('am')) document.getElementById('tStage').value = 'Scheduled Today';
+    else if (lower.includes('await') || lower.includes('waiting')) document.getElementById('tStage').value = 'Awaiting Vendor';
+
+    // Detect vendor name if "vendor X" appears
+    const vendorMatch = raw.match(/vendor\s+([A-Z][a-zA-Z]+)/i);
+    if (vendorMatch) document.getElementById('tVendor').value = vendorMatch[1];
+
+    // Task name & pending split
+    const parts = raw.split(/,|;|\bwaiting\b|\bpending\b/i);
+    document.getElementById('tName').value = (parts[0] || raw).trim().slice(0, 65);
+    document.getElementById('tPending').value = parts[1] ? raw.slice(raw.indexOf(parts[1])).trim() : raw;
+    toast('Autofilled! Review and click Save Task.');
+  }
+
+  function clearTaskForm() {
+    ['voiceInput', 'tCustomer', 'tName', 'tVendor', 'tPending'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+  }
+
+  function saveTask() {
+    const customer = document.getElementById('tCustomer').value.trim();
+    const name = document.getElementById('tName').value.trim();
+    if (!customer || !name) return toast('Enter Customer and Task Name');
+
+    const now = new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const stage = document.getElementById('tStage').value;
+    const task = {
+      id: 't_' + Date.now(),
+      customer,
+      kind: document.getElementById('tKind').value,
+      name,
+      vendor: document.getElementById('tVendor').value.trim() || '—',
+      stage,
+      pending: document.getElementById('tPending').value.trim() || '—',
+      history: `[${now}] ${stage}`
+    };
+
+    tasks.unshift(task);
+    localStorage.setItem('stayt_tasks', JSON.stringify(tasks));
+    postToSheet({ type: 'save_task', data: task });
+    clearTaskForm();
+    renderTasks();
+    toast('Task saved!');
+  }
+
+  function updateStage(id, newStage) {
+    const t = tasks.find(x => x.id === id);
+    if (!t) return;
+    const now = new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    t.stage = newStage;
+    t.history = (t.history ? t.history + ' | ' : '') + `[${now}] ${newStage}`;
+    localStorage.setItem('stayt_tasks', JSON.stringify(tasks));
+    postToSheet({ type: 'save_task', data: t });
+    renderTasks();
+    toast(`Moved to ${newStage}`);
+  }
+
+  function prefillFeedback(id) {
+    const t = tasks.find(x => x.id === id);
+    if (!t) return;
+    document.getElementById('fKind').value = t.kind || 'Other';
+    document.getElementById('fVendor').value = t.vendor === '—' ? '' : t.vendor;
+    document.getElementById('fCustomer').value = t.customer;
+    document.getElementById('fTask').value = t.name;
+    document.querySelectorAll('.tab-btn')[2].click();
+    toast('Prefilled from task!');
+  }
+
+  function deleteTask(id) {
+    if (!confirm('Remove this task?')) return;
+    tasks = tasks.filter(x => x.id !== id);
+    localStorage.setItem('stayt_tasks', JSON.stringify(tasks));
+    postToSheet({ type: 'delete_task', id });
+    renderTasks();
+  }
+
+  function renderTasks() {
+    const q = document.getElementById('taskSearch').value.toLowerCase();
+    const list = tasks.filter(t =>
+      [t.customer, t.name, t.kind, t.vendor, t.pending, t.stage].join(' ').toLowerCase().includes(q)
+    );
+    document.getElementById('taskCount').textContent = list.length;
+
+    const container = document.getElementById('taskList');
+    if (!list.length) {
+      container.innerHTML = '<div class="empty">No matching tasks found.</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(t => `
+      <div class="task-card">
+        <div class="task-top">
+          <div>
+            <div class="task-meta">
+              <span class="customer-pill">${escapeHtml(t.customer)}</span>
+              <span class="kind-pill">${escapeHtml(t.kind)}</span>
+            </div>
+            <div class="task-name">${escapeHtml(t.name)}</div>
+            <div class="task-vendor">Vendor: ${escapeHtml(t.vendor || '—')}</div>
+          </div>
+          <select class="stage-select" onchange="updateStage('${t.id}', this.value)">
+            ${STAGES.map(s => `<option ${s === t.stage ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="pending-box">
+          <div class="pending-label">What's Pending</div>
+          <p>${escapeHtml(t.pending || '—')}</p>
+        </div>
+
+        <div class="task-actions">
+          <span style="font-size:12px;color:var(--muted);">Stage history: ${escapeHtml(t.history || 'Created')}</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-sm" onclick="prefillFeedback('${t.id}')">★ Log Vendor Feedback</button>
+            <button class="btn-sm btn-ghost" onclick="deleteTask('${t.id}')">Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Slack Message Generator (No @mentions)
+  function generateSlack(type) {
+    const grouped = {};
+    tasks.forEach(t => {
+      if (!grouped[t.customer]) grouped[t.customer] = [];
+      grouped[t.customer].push(t);
+    });
+
+    const customers = Object.keys(grouped);
+    let out = type === 'morning' ? 'Todays task update\n\n' : 'Todays closing task\n\n';
+    customers.forEach((cust, i) => {
+      out += `${i + 1}. ${cust}\n`;
+      grouped[cust].forEach(t => {
+        out += `- ${t.name}: ${t.pending || t.stage} (${t.stage}).\n`;
+      });
+      out += '\n';
+    });
+
+    if (type === 'morning') {
+      const scheduled = tasks.filter(t => ['Scheduled Today', 'In Progress'].includes(t.stage));
+      out += "Today's Scheduled Executions & Inspections\n";
+      scheduled.forEach(t => {
+        out += `- ${t.customer}: ${t.name} — ${t.pending}\n`;
+      });
+    } else {
+      const closed = tasks.filter(t => ['Completed', 'Rescheduled'].includes(t.stage));
+      out += "Summary of Today's Executed Tasks\n";
+      closed.forEach(t => {
+        out += `- ${t.customer}: ${t.name} – ${t.stage}.\n`;
+      });
+    }
+    document.getElementById('slackOutput').value = out.trim();
+    toast(`Generated ${type} update!`);
+  }
+
+  function copySlack() {
+    const txt = document.getElementById('slackOutput').value;
+    if (!txt) return toast('Generate a message first');
+    navigator.clipboard.writeText(txt);
+    toast('Copied to clipboard!');
+  }
+
+  // Vendor Feedback
+  function saveFeedback() {
+    const vendor = document.getElementById('fVendor').value.trim();
+    const note = document.getElementById('fNote').value.trim();
+    if (!vendor || !note) return toast('Enter vendor name and feedback note');
+
+    const item = {
+      id: 'f_' + Date.now(),
+      kind: document.getElementById('fKind').value,
+      vendor,
+      customer: document.getElementById('fCustomer').value.trim() || '—',
+      task: document.getElementById('fTask').value.trim() || '—',
+      rating: document.getElementById('fRating').value,
+      note,
+      date: new Date().toISOString().slice(0, 10)
+    };
+    feedback.unshift(item);
+    localStorage.setItem('stayt_feedback', JSON.stringify(feedback));
+    postToSheet({ type: 'save_feedback', data: item });
+
+    ['fVendor', 'fCustomer', 'fTask', 'fNote'].forEach(id => document.getElementById(id).value = '');
+    renderFeedback();
+    document.querySelectorAll('.tab-btn')[1].click();
+    toast('Saved to Vendor Memory!');
+  }
+
+  function renderChips() {
+    document.getElementById('vendorChips').innerHTML = KIND_CHIPS.map(c =>
+      `<button class="chip ${c === activeChip ? 'active' : ''}" onclick="activeChip='${c}';renderChips();renderFeedback();">${c}</button>`
+    ).join('');
+  }
+
+  function renderFeedback() {
+    const q = (document.getElementById('vendorSearch').value || '').toLowerCase();
+    const list = feedback.filter(f => {
+      const chipOk = activeChip === 'All' || f.kind === activeChip;
+      const textOk = [f.kind, f.vendor, f.customer, f.task, f.note, f.rating].join(' ').toLowerCase().includes(q);
+      return chipOk && textOk;
+    });
+
+    const el = document.getElementById('feedbackList');
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">No vendor feedback matches your search yet.</div>';
+      return;
+    }
+
+    el.innerHTML = list.map(f => {
+      const badgeCls = f.rating === 'Great' ? 'badge-great' : (f.rating === 'Avoid' ? 'badge-avoid' : 'badge-ok');
+      return `
+        <div class="task-card">
+          <div class="task-top">
+            <div>
+              <div class="task-meta">
+                <span class="kind-pill">${escapeHtml(f.kind)}</span>
+                <span class="${badgeCls}">${escapeHtml(f.rating)}</span>
+                <span style="font-size:12px;color:var(--muted);">${escapeHtml(f.date || '')}</span>
+              </div>
+              <div class="task-name">${escapeHtml(f.vendor)}</div>
+              <div class="task-vendor">Customer: ${escapeHtml(f.customer)} · Task: ${escapeHtml(f.task)}</div>
+            </div>
+          </div>
+          <p style="margin-top:8px;font-size:13.5px;">${escapeHtml(f.note)}</p>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify({ tasks, feedback }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `stayt-ops-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  // Init
+  renderChips();
+  renderTasks();
+  renderFeedback();
+  syncFromSheet();
+</script>
+</body>
+</html>
