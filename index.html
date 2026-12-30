@@ -738,44 +738,88 @@
   }
 
   // Smart Autofill & Parse
+  // Smart Autofill & Parse (Supports Single OR Multiple Customer Tasks)
   function parseVoiceBrief() {
     const raw = document.getElementById('voiceInput').value.trim();
-    if (!raw) return toast('Speak or paste an update first');
-    const lower = raw.toLowerCase();
+    if (!raw) return toast('Speak or paste one or more updates first');
 
-    // Detect customer (first capitalized word or match known)
-    const firstWord = raw.split(/\s+/)[0].replace(/[^a-zA-Z&]/g, '');
-    if (firstWord) document.getElementById('tCustomer').value = firstWord;
+    // Split into separate tasks by new lines or semicolons
+    const lines = raw
+      .split(/\n+|;+/)
+      .map(l => l.trim())
+      .filter(l => l.length > 2);
 
-    // Detect kind of work
-    const kindMap = [
-      ['curtain', 'Curtains'], ['watch', 'Watch Repair'], ['phone', 'Phone Repair'],
-      ['carpent', 'Carpentry'], ['electr', 'Electrical'], ['plumb', 'Plumbing'],
-      ['sofa', 'Sofa / Furniture'], ['appliance', 'Small Appliance'],
-      ['mixie', 'Small Appliance'], ['iron', 'Small Appliance'],
-      ['doctor', 'Appointment'], ['order', 'Sourcing / Order'], ['medicine', 'Errand']
-    ];
-    for (const [k, label] of kindMap) {
-      if (lower.includes(k)) { document.getElementById('tKind').value = label; break; }
+    const parseOneLine = (line) => {
+      const lower = line.toLowerCase();
+      const words = line.split(/\s+/);
+      const customer = (words[0] || 'Customer').replace(/[^a-zA-Z&]/g, '') || 'Customer';
+      const rest = words.slice(1).join(' ').trim() || line;
+
+      let kind = 'Errand';
+      const kindMap = [
+        ['curtain', 'Curtains'], ['watch', 'Watch Repair'], ['phone', 'Phone Repair'],
+        ['ram', 'Phone Repair'], ['carpent', 'Carpentry'], ['electr', 'Electrical'],
+        ['plumb', 'Plumbing'], ['sofa', 'Sofa / Furniture'], ['appliance', 'Small Appliance'],
+        ['mixie', 'Small Appliance'], ['iron', 'Small Appliance'], ['doctor', 'Appointment'],
+        ['parcel', 'Errand'], ['track', 'Errand'], ['order', 'Sourcing / Order'],
+        ['cook', 'Errand'], ['medicine', 'Errand']
+      ];
+      for (const [k, label] of kindMap) {
+        if (lower.includes(k)) { kind = label; break; }
+      }
+
+      let stage = 'New Request';
+      if (lower.includes('reschedul')) stage = 'Rescheduled';
+      else if (lower.includes('hold') || lower.includes('doc')) stage = 'On Hold';
+      else if (lower.includes('complete') || lower.includes('done') || lower.includes('delivered')) stage = 'Completed';
+      else if (lower.includes('payment')) stage = 'Payment Pending';
+      else if (lower.includes('today') || lower.includes('pm') || lower.includes('am')) stage = 'Scheduled Today';
+      else if (lower.includes('await') || lower.includes('waiting')) stage = 'Awaiting Vendor';
+
+      const vendorMatch = line.match(/vendor\s+([A-Z][a-zA-Z]+)/i);
+      const vendor = vendorMatch ? vendorMatch[1] : '—';
+
+      const parts = rest.split(/,|\bwaiting\b|\bpending\b/i);
+      const name = (parts[0] || rest).trim().slice(0, 65);
+      const pending = parts[1] ? rest.slice(rest.indexOf(parts[1])).trim() : rest;
+
+      return { customer, kind, stage, vendor, name, pending };
+    };
+
+    // If ONLY 1 task: fill the form so you can review before saving
+    if (lines.length === 1) {
+      const p = parseOneLine(lines[0]);
+      document.getElementById('tCustomer').value = p.customer;
+      document.getElementById('tKind').value = p.kind;
+      document.getElementById('tStage').value = p.stage;
+      document.getElementById('tVendor').value = p.vendor === '—' ? '' : p.vendor;
+      document.getElementById('tName').value = p.name;
+      document.getElementById('tPending').value = p.pending;
+      return toast('Autofilled! Review and click Save Task.');
     }
 
-    // Detect stage
-    if (lower.includes('reschedul')) document.getElementById('tStage').value = 'Rescheduled';
-    else if (lower.includes('hold') || lower.includes('doc')) document.getElementById('tStage').value = 'On Hold';
-    else if (lower.includes('complete') || lower.includes('done') || lower.includes('delivered')) document.getElementById('tStage').value = 'Completed';
-    else if (lower.includes('payment')) document.getElementById('tStage').value = 'Payment Pending';
-    else if (lower.includes('today') || lower.includes('pm') || lower.includes('am')) document.getElementById('tStage').value = 'Scheduled Today';
-    else if (lower.includes('await') || lower.includes('waiting')) document.getElementById('tStage').value = 'Awaiting Vendor';
+    // If MULTIPLE tasks: parse, save, and sync ALL of them at once
+    const now = new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    lines.forEach((line, idx) => {
+      const p = parseOneLine(line);
+      const task = {
+        id: 't_' + Date.now() + '_' + idx,
+        customer: p.customer,
+        kind: p.kind,
+        name: p.name,
+        vendor: p.vendor,
+        stage: p.stage,
+        pending: p.pending,
+        history: `[${now}] ${p.stage}`
+      };
+      tasks.unshift(task);
+      postToSheet({ type: 'save_task', data: task });
+    });
 
-    // Detect vendor name if "vendor X" appears
-    const vendorMatch = raw.match(/vendor\s+([A-Z][a-zA-Z]+)/i);
-    if (vendorMatch) document.getElementById('tVendor').value = vendorMatch[1];
-
-    // Task name & pending split
-    const parts = raw.split(/,|;|\bwaiting\b|\bpending\b/i);
-    document.getElementById('tName').value = (parts[0] || raw).trim().slice(0, 65);
-    document.getElementById('tPending').value = parts[1] ? raw.slice(raw.indexOf(parts[1])).trim() : raw;
-    toast('Autofilled! Review and click Save Task.');
+    localStorage.setItem('stayt_tasks', JSON.stringify(tasks));
+    clearTaskForm();
+    renderTasks();
+    toast(`Added & synced ${lines.length} tasks!`);
   }
 
   function clearTaskForm() {
