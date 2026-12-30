@@ -701,125 +701,228 @@
     }
   }
 
-  // Voice Dictation (Web Speech API)
+  // Smarter mic: interim text + watchdog auto-restart until manually stopped
   let recognition = null;
+  let shouldKeepListening = false;
+  let micWatchdog = null;
+  let committedText = '';
+
   function toggleMic() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert('Voice dictation works best in Chrome or Edge on desktop/Android.');
+      alert('Continuous browser mic works best in Chrome/Edge. On iPhone/Safari, use the keyboard mic and tap Autofill & Parse.');
       return;
     }
     const btn = document.getElementById('micBtn');
-    if (recognition) {
-      recognition.stop();
+    const box = document.getElementById('voiceInput');
+
+    if (shouldKeepListening) {
+      shouldKeepListening = false;
+      clearInterval(micWatchdog);
+      if (recognition) { try { recognition.stop(); } catch (_) {} }
       recognition = null;
       btn.classList.remove('listening');
       btn.textContent = '🎤 Speak Update';
       return;
     }
-    recognition = new SpeechRecognition();
-    recognition.lang = 'en-IN';
-    recognition.interimResults = false;
-    recognition.onstart = () => {
-      btn.classList.add('listening');
-      btn.textContent = '⏹ Listening…';
+
+    shouldKeepListening = true;
+    committedText = box.value.trim();
+
+    const startRec = () => {
+      if (!shouldKeepListening) return;
+      const rec = new SpeechRecognition();
+      rec.lang = 'en-IN';
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      let lastEventAt = Date.now();
+      rec.onstart = () => {
+        lastEventAt = Date.now();
+        btn.classList.add('listening');
+        btn.textContent = '⏹ Stop Mic';
+      };
+      rec.onresult = (e) => {
+        lastEventAt = Date.now();
+        let finalChunk = '';
+        let interimChunk = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalChunk += ' ' + t.trim();
+          else interimChunk += ' ' + t.trim();
+        }
+        if (finalChunk.trim()) {
+          committedText = (committedText ? committedText + '\n' : '') + finalChunk.trim();
+        }
+        box.value = (committedText + (interimChunk ? '\n' + interimChunk.trim() : '')).trim();
+      };
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          shouldKeepListening = false;
+          clearInterval(micWatchdog);
+          btn.classList.remove('listening');
+          btn.textContent = '🎤 Speak Update';
+        }
+      };
+      rec.onend = () => {
+        committedText = box.value.trim();
+        if (shouldKeepListening) setTimeout(startRec, 120);
+        else {
+          btn.classList.remove('listening');
+          btn.textContent = '🎤 Speak Update';
+        }
+      };
+
+      recognition = rec;
+      try { rec.start(); } catch (_) {}
+
+      clearInterval(micWatchdog);
+      micWatchdog = setInterval(() => {
+        if (!shouldKeepListening) return clearInterval(micWatchdog);
+        if (Date.now() - lastEventAt > 12000) {
+          try { rec.stop(); } catch (_) {}
+        }
+      }, 3000);
     };
-    recognition.onresult = (e) => {
-      const transcript = e.results[0][0].transcript;
-      const box = document.getElementById('voiceInput');
-      box.value = (box.value ? box.value + ' ' : '') + transcript;
-    };
-    recognition.onend = () => {
-      btn.classList.remove('listening');
-      btn.textContent = '🎤 Speak Update';
-      recognition = null;
-    };
-    recognition.start();
+
+    startRec();
   }
 
-  // Smart Autofill & Parse
-  // Smart Autofill & Parse (Supports Single OR Multiple Customer Tasks)
-  function parseVoiceBrief() {
+  function ensureStaffCoordinationOption() {
+    ['tKind', 'fKind'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (sel && !Array.from(sel.options).some(o => o.value === 'Staff Coordination')) {
+        const opt = document.createElement('option');
+        opt.value = 'Staff Coordination';
+        opt.textContent = 'Staff Coordination';
+        sel.appendChild(opt);
+      }
+    });
+  }
+
+  // Smart Autofill & Parse (Apps Script AI if available + local multi-customer splitter)
+  async function parseVoiceBrief() {
+    ensureStaffCoordinationOption();
     const raw = document.getElementById('voiceInput').value.trim();
     if (!raw) return toast('Speak or paste one or more updates first');
 
-    // Split into separate tasks by new lines or semicolons
-    const lines = raw
-      .split(/\n+|;+/)
-      .map(l => l.trim())
-      .filter(l => l.length > 2);
-
-    const parseOneLine = (line) => {
-      const lower = line.toLowerCase();
-      const words = line.split(/\s+/);
-      const customer = (words[0] || 'Customer').replace(/[^a-zA-Z&]/g, '') || 'Customer';
-      const rest = words.slice(1).join(' ').trim() || line;
-
-      let kind = 'Errand';
-      const kindMap = [
-        ['curtain', 'Curtains'], ['watch', 'Watch Repair'], ['phone', 'Phone Repair'],
-        ['ram', 'Phone Repair'], ['carpent', 'Carpentry'], ['electr', 'Electrical'],
-        ['plumb', 'Plumbing'], ['sofa', 'Sofa / Furniture'], ['appliance', 'Small Appliance'],
-        ['mixie', 'Small Appliance'], ['iron', 'Small Appliance'], ['doctor', 'Appointment'],
-        ['parcel', 'Errand'], ['track', 'Errand'], ['order', 'Sourcing / Order'],
-        ['cook', 'Errand'], ['medicine', 'Errand']
-      ];
-      for (const [k, label] of kindMap) {
-        if (lower.includes(k)) { kind = label; break; }
+    let parsedItems = null;
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'parse_brief', text: raw })
+      });
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.tasks) && data.tasks.length) {
+        parsedItems = data.tasks.map(item => {
+          const combined = `${item.kind || ''} ${item.name || ''} ${item.pending || ''}`.toLowerCase();
+          if (/\b(cook|maid|staff|salma|househelp|nanny|caretaker)\b/.test(combined)) {
+            return { ...item, kind: 'Staff Coordination' };
+          }
+          return item;
+        });
       }
+    } catch (_) {
+      // Fallback to local multi-customer splitter when no-cors or offline
+    }
 
-      let stage = 'New Request';
-      if (lower.includes('reschedul')) stage = 'Rescheduled';
-      else if (lower.includes('hold') || lower.includes('doc')) stage = 'On Hold';
-      else if (lower.includes('complete') || lower.includes('done') || lower.includes('delivered')) stage = 'Completed';
-      else if (lower.includes('payment')) stage = 'Payment Pending';
-      else if (lower.includes('today') || lower.includes('pm') || lower.includes('am')) stage = 'Scheduled Today';
-      else if (lower.includes('await') || lower.includes('waiting')) stage = 'Awaiting Vendor';
+    if (!parsedItems) parsedItems = localSplitBrief(raw);
 
-      const vendorMatch = line.match(/vendor\s+([A-Z][a-zA-Z]+)/i);
-      const vendor = vendorMatch ? vendorMatch[1] : '—';
-
-      const parts = rest.split(/,|\bwaiting\b|\bpending\b/i);
-      const name = (parts[0] || rest).trim().slice(0, 65);
-      const pending = parts[1] ? rest.slice(rest.indexOf(parts[1])).trim() : rest;
-
-      return { customer, kind, stage, vendor, name, pending };
-    };
-
-    // If ONLY 1 task: fill the form so you can review before saving
-    if (lines.length === 1) {
-      const p = parseOneLine(lines[0]);
-      document.getElementById('tCustomer').value = p.customer;
-      document.getElementById('tKind').value = p.kind;
-      document.getElementById('tStage').value = p.stage;
-      document.getElementById('tVendor').value = p.vendor === '—' ? '' : p.vendor;
-      document.getElementById('tName').value = p.name;
-      document.getElementById('tPending').value = p.pending;
+    if (parsedItems.length === 1) {
+      const p = parsedItems[0];
+      document.getElementById('tCustomer').value = p.customer || '';
+      document.getElementById('tKind').value = p.kind || 'Errand';
+      document.getElementById('tStage').value = p.stage || 'New Request';
+      document.getElementById('tVendor').value = (p.vendor && p.vendor !== '—') ? p.vendor : '';
+      document.getElementById('tName').value = p.name || '';
+      document.getElementById('tPending').value = p.pending || '';
       return toast('Autofilled! Review and click Save Task.');
     }
 
-    // If MULTIPLE tasks: parse, save, and sync ALL of them at once
     const now = new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    lines.forEach((line, idx) => {
-      const p = parseOneLine(line);
+    parsedItems.forEach((p, idx) => {
       const task = {
         id: 't_' + Date.now() + '_' + idx,
-        customer: p.customer,
-        kind: p.kind,
-        name: p.name,
-        vendor: p.vendor,
-        stage: p.stage,
-        pending: p.pending,
-        history: `[${now}] ${p.stage}`
+        customer: p.customer || 'Customer',
+        kind: p.kind || 'Errand',
+        name: p.name || 'Task',
+        vendor: p.vendor || '—',
+        stage: p.stage || 'New Request',
+        pending: p.pending || '—',
+        history: `[${now}] ${p.stage || 'New Request'}`
       };
       tasks.unshift(task);
       postToSheet({ type: 'save_task', data: task });
     });
 
     localStorage.setItem('stayt_tasks', JSON.stringify(tasks));
+    committedText = '';
     clearTaskForm();
     renderTasks();
-    toast(`Added & synced ${lines.length} tasks!`);
+    toast(`Added & synced ${parsedItems.length} tasks!`);
+  }
+
+  function localSplitBrief(raw) {
+    const knownCustomers = [
+      'Karishma', 'Manyata', 'Shan', 'Anurag', 'Irisha', 'Shirish',
+      'Tushar', 'Saurav', 'Neha', 'Debojit', 'Sudeep', 'Bhagyashree', 'Vinayak'
+    ];
+    let normalized = raw
+      .replace(/\r?\n+|;+/g, '\n')
+      .replace(/\b(next customer|also for|and for)\b/gi, '\n');
+    const customerRegex = new RegExp('(?!^)\\b(' + knownCustomers.join('|') + ')\\b', 'gi');
+    normalized = normalized.replace(customerRegex, '\n$1');
+
+    return normalized
+      .split('\n')
+      .map(l => l.replace(/^\s*(and|also)\s+/i, '').trim())
+      .filter(l => l.length > 2)
+      .map(line => {
+        const matchedKnown = knownCustomers.find(c =>
+          new RegExp('^' + c + '\\b', 'i').test(line)
+        );
+        const words = line.split(/\s+/);
+        const customer = matchedKnown || (words[0] || 'Customer').replace(/[^a-zA-Z&]/g, '') || 'Customer';
+        const rest = line.replace(new RegExp('^' + customer + '\\b[,:\\s-]*', 'i'), '').trim() || line;
+        const lower = line.toLowerCase();
+
+        let kind = 'Errand';
+        const kindMap = [
+          ['cook', 'Staff Coordination'], ['maid', 'Staff Coordination'],
+          ['staff', 'Staff Coordination'], ['salma', 'Staff Coordination'],
+          ['househelp', 'Staff Coordination'], ['nanny', 'Staff Coordination'],
+          ['curtain', 'Curtains'], ['watch', 'Watch Repair'], ['phone', 'Phone Repair'],
+          ['ram', 'Phone Repair'], ['carpent', 'Carpentry'], ['electr', 'Electrical'],
+          ['plumb', 'Plumbing'], ['sofa', 'Sofa / Furniture'], ['appliance', 'Small Appliance'],
+          ['catalogue', 'Sourcing / Order'], ['pdf', 'Sourcing / Order'], ['order', 'Sourcing / Order'],
+          ['parcel', 'Errand'], ['track', 'Errand']
+        ];
+        for (const [k, label] of kindMap) {
+          if (lower.includes(k)) { kind = label; break; }
+        }
+
+        let stage = 'New Request';
+        if (lower.includes('reschedul')) stage = 'Rescheduled';
+        else if (lower.includes('hold') || lower.includes('doc')) stage = 'On Hold';
+        else if (lower.includes('complete') || lower.includes('done') || lower.includes('delivered')) stage = 'Completed';
+        else if (lower.includes('payment')) stage = 'Payment Pending';
+        else if (lower.includes('today') || lower.includes('pm') || lower.includes('am')) stage = 'Scheduled Today';
+        else if (lower.includes('await') || lower.includes('waiting')) stage = 'Awaiting Vendor';
+
+        const vendorMatch = line.match(/vendor\s+([A-Z][a-zA-Z]+)/i);
+        const vendor = vendorMatch ? vendorMatch[1] : '—';
+
+        const parts = rest.split(/\band\b|,|\bwaiting\b|\bpending\b/i);
+        return {
+          customer,
+          kind,
+          stage,
+          vendor,
+          name: (parts[0] || rest).trim().slice(0, 70),
+          pending: parts.length > 1 ? parts.slice(1).join(' · ').trim() : rest
+        };
+      });
   }
 
   function clearTaskForm() {
@@ -829,6 +932,7 @@
   }
 
   function saveTask() {
+    ensureStaffCoordinationOption();
     const customer = document.getElementById('tCustomer').value.trim();
     const name = document.getElementById('tName').value.trim();
     if (!customer || !name) return toast('Enter Customer and Task Name');
@@ -867,6 +971,7 @@
   }
 
   function prefillFeedback(id) {
+    ensureStaffCoordinationOption();
     const t = tasks.find(x => x.id === id);
     if (!t) return;
     document.getElementById('fKind').value = t.kind || 'Other';
@@ -974,6 +1079,7 @@
 
   // Vendor Feedback
   function saveFeedback() {
+    ensureStaffCoordinationOption();
     const vendor = document.getElementById('fVendor').value.trim();
     const note = document.getElementById('fNote').value.trim();
     if (!vendor || !note) return toast('Enter vendor name and feedback note');
